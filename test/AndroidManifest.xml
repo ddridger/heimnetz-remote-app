@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.heimnetz.remote.test">
+<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+<application android:debuggable="true"/>
+<instrumentation android:name="de.heimnetz.remote.Check" android:targetPackage="de.heimnetz.remote"/>
+</manifest>

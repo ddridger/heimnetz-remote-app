@@ -1,0 +1,17 @@
+build/
+*.p12
+*.jks
+*.keystore
+__pycache__/
+local.properties
+
+# Lokale Schlüssel und Entwicklungsdaten
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+evidence/
+TESTS*.md
+PLAN.md
+projektbeschreibung*.md
