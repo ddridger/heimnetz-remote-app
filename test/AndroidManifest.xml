@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.heimnetz.remote.test">
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
-<application android:debuggable="true"/>
+<application android:debuggable="true">
+ <activity android:name="de.heimnetz.remote.ShareFixtureSender" android:exported="true"/>
+ <provider android:name="de.heimnetz.remote.ShareFixtureProvider" android:authorities="de.heimnetz.remote.test.files"
+     android:exported="false" android:grantUriPermissions="true"/>
+</application>
 <instrumentation android:name="de.heimnetz.remote.Check" android:targetPackage="de.heimnetz.remote"/>
 </manifest>

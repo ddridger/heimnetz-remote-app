@@ -1,6 +1,6 @@
 # Heimnetz Remote HTTPS-API v1
 
-Stand: 1.5.0 (weiterhin API v1). Basispfad `/api/v1`, ausschließlich HTTPS; alle Requests/Responses UTF-8-JSON mit `Content-Type: application/json`. Abwärtsinkompatible Änderungen erhalten einen neuen Basispfad. Clients müssen zusätzliche Antwortfelder tolerieren. Requestfelder sind exakt festgelegt; zusätzliche Felder, doppelte JSON-Schlüssel und nicht-stringförmige Werte werden abgelehnt. Keine Cookies, Redirects, CORS oder WebSockets erforderlich. Keine Token in URL-Parametern.
+Stand: 1.6.0 (weiterhin API v1). Basispfad `/api/v1`, ausschließlich HTTPS; alle Requests/Responses UTF-8-JSON mit `Content-Type: application/json`. Abwärtsinkompatible Änderungen erhalten einen neuen Basispfad. Clients müssen zusätzliche Antwortfelder tolerieren. Requestfelder sind exakt festgelegt; zusätzliche Felder, doppelte JSON-Schlüssel und nicht-stringförmige Werte werden abgelehnt. Keine Cookies, Redirects, CORS oder WebSockets erforderlich. Keine Token in URL-Parametern.
 
 ## Vertrauensaufbau
 
@@ -266,3 +266,13 @@ Beispiel für Arnold: `https://arnold:8743/api/v1/openapi.json`. Vor Nutzung das
 Der automatische Vorschlag wird über die lokale IPv4-Adresse dieser HTTPS-Verbindung einem aktiven physischen Adapter zugeordnet. Bei Bridge/Bond/VLAN werden physische Mitglieder berücksichtigt. Ist die Zuordnung nicht eindeutig oder nicht möglich (z. B. Loopback, mehrere aktive physische Mitglieder, nicht lesbare Netzwerkdaten), liefert `selection` den Wert `manual_required`; MAC, Interface und Broadcast im Vorschlag sind dann `null`. Die App bietet eine Auswahl aus der Adapterliste oder manuelle Eingabe an und verwendet keine zufällige erste MAC. Bestehende manuelle WoL-Einstellungen nicht ungefragt ersetzen.
 
 Die MAC ist die aktuell konfigurierte Adresse und kann etwa durch WLAN-Randomisierung wechseln. Diese Abfrage aktiviert WoL weder in Firmware noch im Betriebssystem und behauptet keine WoL-/Wake-on-WLAN-Unterstützung. Die Android-App muss automatische Übernahme, Speicherung und Senden des Wake-Pakets separat implementieren; nach dem Ausschalten ist der Server selbst nicht erreichbar. Für reine Erreichbarkeitstests keine produktiven Rechner ausschalten. 401 bei fehlendem/falschem/widerrufenem Token; Quellnetzbeschränkung gilt.
+
+## Anzeige am MediaPC (ab Linux 1.6)
+
+Alle drei Endpunkte verwenden das gekoppelte Bearer-Token und erfordern die zusätzliche Gerätefreigabe `display_receive`. Ohne konfigurierte Anzeige antwortet die API mit 404. Ohne Gerätefreigabe antwortet sie mit 403 `display_denied`. Die Anzeigeübergabe erscheint außerhalb des gemeinsamen Skript-Auftragsverlaufs.
+
+- `GET /api/v1/display` liefert `api_version`, `ready`, `types` und `max_bytes`. `ready` bedeutet, dass der autorisierte lokale Desktop-Empfänger kürzlich verbunden war.
+- `PUT /api/v1/display/{id}` nimmt eine vom Client erzeugte UUID mit festem `Content-Length` an. Der Body ist entweder ein HTTP(S)-Link als UTF-8 `text/uri-list` (eine Adresse, bis 4096 Byte) oder die unveränderte Datei als JPEG, PNG, GIF, WebP oder PDF (bis 32 MiB). Die Dateisignatur muss zum Typ passen. Die Antwort ist 202 oder 200 bei Wiederholung einer angenommenen eigenen ID.
+- `GET /api/v1/display/{id}` liefert dem Absender `id`, `state` und `reason`. Die Zustände sind `queued`, `opening`, `opened` und `failed`. `opened` bestätigt die Übergabe an den Desktop-Öffner. Der Client erzeugt nach einer verlorenen Antwort keine neue ID automatisch.
+
+Links und Dateien werden weder in die Skript-Auftragsdatenbank geschrieben noch protokolliert. Der API-Dienst prüft am lokalen Unix-Socket den Linux-Benutzer des Empfängers. Wartende Daten werden bei Ablauf verworfen. Ein Neustart des API-Dienstes verwirft dessen Anzeige-Warteschlange und Statusdaten. Kopien beim Empfänger werden nach spätestens 30 Minuten im laufenden Betrieb entfernt.

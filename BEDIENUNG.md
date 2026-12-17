@@ -14,3 +14,11 @@
 Wenn der Rechnername auf Android nicht auflösbar ist, prüfe die WLAN-DNS-Einstellungen. Lass die Linux-Verwaltung bei Bedarf Kopplungsdaten mit einer erreichbaren HTTPS-Adresse erzeugen, die genau so im Serverzertifikat steht. Bei Zertifikatswechsel neue Kopplungsdaten von der Linux-Verwaltung verwenden.
 
 Für den ersten Test auf Arnold ausschließlich **Diagnose** starten. [Verwendeter API-Vertrag](API-v1.md).
+
+## Auf dem großen Bildschirm öffnen
+
+1. Einen Link, ein Bild oder eine PDF in der jeweiligen App über **Teilen → Auf dem großen Bildschirm öffnen** an Heimnetz Remote geben.
+2. Inhalt prüfen, den gewünschten Bildschirm auswählen und **Öffnen** tippen. Das zuletzt verwendete Ziel wird für die nächste Übertragung vorausgewählt.
+3. **Am Bildschirm geöffnet** erscheint, sobald der Desktop-Empfänger die Übergabe bestätigt.
+
+Jeder gekoppelte Rechner mit Linux-Gegenstelle ab 1.6, laufendem Desktop-Empfänger und Gerätefreigabe erscheint als eigenes Ziel. Medien werden im Heimnetz über die bestehende Kopplung übertragen. Die erste Fassung unterstützt JPEG, PNG, GIF, WebP und PDF bis 32 MiB sowie einzelne HTTP(S)-Links. Links und Dateinamen erscheinen nicht im gemeinsamen Auftragsverlauf.

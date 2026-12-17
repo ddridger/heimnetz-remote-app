@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.heimnetz.remote" android:versionCode="7" android:versionName="2.4">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="de.heimnetz.remote" android:versionCode="8" android:versionName="2.5">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.CAMERA"/>
@@ -8,6 +8,17 @@
 
  <application android:label="Heimnetz Remote" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="true" android:icon="@drawable/home" android:theme="@android:style/Theme.Material.Light.NoActionBar">
  <activity android:name=".QrScanner" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"/>
+ <activity android:name=".DisplayShare" android:label="Auf dem großen Bildschirm öffnen"
+     android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
+  <intent-filter>
+   <action android:name="android.intent.action.SEND"/>
+   <category android:name="android.intent.category.DEFAULT"/>
+   <data android:mimeType="text/plain"/>
+   <data android:mimeType="text/uri-list"/>
+   <data android:mimeType="application/pdf"/>
+   <data android:mimeType="image/*"/>
+  </intent-filter>
+ </activity>
  <activity android:name=".Main" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
  </activity></application>

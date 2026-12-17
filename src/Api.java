@@ -61,7 +61,9 @@ final class Api {
         return "/api/v1/jobs/"+uid;
     }
     private final Transport wire;
-    Api(Transport wire){this.wire=wire;}
+    private final Https channel;
+    Api(Transport wire){this(wire,null);}
+    private Api(Transport wire,Https channel){this.wire=wire;this.channel=channel;}
     JSONObject pair(String secret,String name) throws Exception {
         if(name.trim().isEmpty()||name.codePointCount(0,name.length())>80) throw new IOException("Gerätename muss 1 bis 80 Zeichen haben");
         JSONObject response=wire.request("POST","/api/v1/pair",new JSONObject().put("pairing_secret",secret).put("device_name",name),null,201);
@@ -96,28 +98,75 @@ final class Api {
         if(!"v1".equals(data.getString("api_version")))throw new IOException("Unbekannte API-Version");
     }
 
+    JSONObject displayCapabilities(String token) throws Exception {
+        JSONObject response=wire.request("GET","/api/v1/display",null,token,200);
+        version(response);
+        return response;
+    }
+
+    JSONObject displayStatus(String token,String id) throws Exception {
+        return wire.request("GET",displayPath(id),null,token,200);
+    }
+
+    JSONObject displaySend(String token,String id,String mime,File file,java.util.function.IntConsumer progress) throws Exception {
+        if(channel==null)throw new IOException("Upload nicht verfügbar");
+        long length=file.length();
+        try(InputStream input=new FileInputStream(file)){
+            return channel.call("PUT",displayPath(id),mime,length,input,token,progress,200,202);
+        }
+    }
+
+    private static String displayPath(String uid){
+        return path(uid).replace("/jobs/","/display/");
+    }
+
     static Api https(String base,String pin) throws Exception {
-        String server=origin(base);
-        SSLContext ssl=SSLContext.getInstance("TLS");
-        ssl.init(null,new TrustManager[]{new CertificatePin(pin)},null);
-        SSLSocketFactory sockets=new MinimumTls(ssl.getSocketFactory());
-        return new Api((method,path,body,token,ok)->{
-            HttpsURLConnection connection=(HttpsURLConnection)new URL(server+path).openConnection();
+        Https channel=new Https(base,pin);
+        return new Api(channel::json,channel);
+    }
+
+    private static final class Https {
+        private final String origin;
+        private final SSLSocketFactory sockets;
+        Https(String base,String pin) throws Exception {
+            origin=origin(base);
+            SSLContext ssl=SSLContext.getInstance("TLS");
+            ssl.init(null,new TrustManager[]{new CertificatePin(pin)},null);
+            sockets=new MinimumTls(ssl.getSocketFactory());
+        }
+        JSONObject json(String method,String path,JSONObject body,String token,int... ok) throws Exception {
+            byte[] data=body==null?null:body.toString().getBytes(StandardCharsets.UTF_8);
+            if(data!=null&&data.length>4096)throw new IOException("Anfrage zu groß");
+            return call(method,path,"application/json",data==null?0:data.length,
+                data==null?null:new ByteArrayInputStream(data),token,null,ok);
+        }
+        JSONObject call(String method,String path,String mime,long length,InputStream body,String token,java.util.function.IntConsumer progress,int... ok)
+                throws Exception {
+            HttpsURLConnection connection=(HttpsURLConnection)new URL(origin+path).openConnection();
             connection.setSSLSocketFactory(sockets);
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(6000);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept","application/json");
-            connection.setRequestProperty("Content-Type","application/json");
+            connection.setRequestProperty("Content-Type",mime);
             if(token!=null)connection.setRequestProperty("Authorization","Bearer "+token);
             try {
                 if(body!=null){
-                    byte[] bytes=body.toString().getBytes(StandardCharsets.UTF_8);
-                    if(bytes.length>4096)throw new IOException("Anfrage zu groß");
                     connection.setDoOutput(true);
-                    connection.setFixedLengthStreamingMode(bytes.length);
-                    try(OutputStream output=connection.getOutputStream()){output.write(bytes);}
+                    connection.setFixedLengthStreamingMode(length);
+                    try(OutputStream output=connection.getOutputStream()){
+                        byte[] bytes=new byte[65536];int count;
+                        long sent=0;int last=-5;
+                        while((count=body.read(bytes))!=-1){
+                            output.write(bytes,0,count);
+                            sent+=count;
+                            int percent=(int)(100*sent/Math.max(1,length));
+                            if(progress!=null&&(percent-last>=5||percent==100)){
+                                progress.accept(percent);last=percent;
+                            }
+                        }
+                    }
                 }
                 int status=connection.getResponseCode();
                 boolean expected=false;
@@ -139,7 +188,7 @@ final class Api {
                     response.optString("active_job_id",""),response.optString("active_state",""));
                 return response;
             } finally {connection.disconnect();}
-        });
+        }
     }
 
     static final class CertificatePin implements X509TrustManager {
