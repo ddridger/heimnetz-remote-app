@@ -1,5 +1,6 @@
 package de.heimnetz.remote;
 
+import android.net.Network;
 import org.json.*;
 import javax.net.ssl.*;
 import java.net.*;
@@ -121,17 +122,34 @@ final class Api {
     }
 
     static Api https(String base,String pin) throws Exception {
-        Https channel=new Https(base,pin);
+        return paired(base,pin,null);
+    }
+
+    static Api paired(String base,String pin,LanDiscovery discovery) throws Exception {
+        Https channel=new Https(base,pin,discovery);
         return new Api(channel::json,channel);
     }
 
     private static final class Https {
         private final String origin;
+        private final String fingerprint;
+        private final CertificatePin verifier;
         private final SSLSocketFactory sockets;
-        Https(String base,String pin) throws Exception {
+        private final LanDiscovery discovery;
+
+        private static final class Route {
+            final Network network;
+            final LanDiscovery.Endpoint endpoint;
+            Route(Network network,LanDiscovery.Endpoint endpoint){this.network=network;this.endpoint=endpoint;}
+        }
+
+        Https(String base,String pin,LanDiscovery discovery) throws Exception {
             origin=origin(base);
+            fingerprint=pin;
+            this.discovery=discovery;
+            verifier=new CertificatePin(pin);
             SSLContext ssl=SSLContext.getInstance("TLS");
-            ssl.init(null,new TrustManager[]{new CertificatePin(pin)},null);
+            ssl.init(null,new TrustManager[]{verifier},null);
             sockets=new MinimumTls(ssl.getSocketFactory());
         }
         JSONObject json(String method,String path,JSONObject body,String token,int... ok) throws Exception {
@@ -142,11 +160,70 @@ final class Api {
         }
         JSONObject call(String method,String path,String mime,long length,InputStream body,String token,java.util.function.IntConsumer progress,int... ok)
                 throws Exception {
-            HttpsURLConnection connection=(HttpsURLConnection)new URL(origin+path).openConnection();
+            boolean read="GET".equals(method);
+            Route route=discovered(!read);
+            try{
+                return callAt(route,method,path,mime,length,body,token,progress,ok);
+            }catch(IOException failure){
+                // Schreibzugriffe laufen genau einmal. Eine verlorene Antwort lässt sich über die bestehende ID abfragen.
+                if(!read||failure instanceof Error||discovery==null)throw failure;
+                if(route!=null){
+                    route.endpoint.forget();
+                    return callAt(null,method,path,mime,length,body,token,progress,ok);
+                }
+                Route fallback=discovered(true);
+                if(fallback==null)throw failure;
+                return callAt(fallback,method,path,mime,length,body,token,progress,ok);
+            }
+        }
+
+        private Route discovered(boolean wait){
+            if(discovery==null)return null;
+            int tried=0;
+            for(LanDiscovery.Endpoint endpoint:discovery.matches(fingerprint,wait)){
+                Network network=discovery.localNetwork(endpoint.address);
+                if(network==null)continue;
+                Route candidate=new Route(network,endpoint);
+                if(endpoint.verified(network))return candidate;
+                if(++tried>3)break;
+                // Ankündigungen sind unbestätigt. Vor der ersten Nutzung das Ziel ohne Zugangsdaten prüfen.
+                try{
+                    HttpsURLConnection probe=connection(candidate,"/api/v1/actions",1000,1000);
+                    try{
+                        if(probe.getResponseCode()==401){
+                            endpoint.remember(network);
+                            return candidate;
+                        }
+                    }finally{probe.disconnect();}
+                }catch(IOException unavailable){}
+            }
+            return null;
+        }
+
+        private HttpsURLConnection connection(Route route,String path,int connectTimeout,int readTimeout) throws IOException {
+            HttpsURLConnection connection;
+            if(route==null){
+                connection=(HttpsURLConnection)new URL(origin+path).openConnection();
+            }else{
+                URL url=new URL("https",route.endpoint.address.getHostAddress(),route.endpoint.port,path);
+                connection=(HttpsURLConnection)route.network.openConnection(url,Proxy.NO_PROXY);
+                // Beim Koppeln wurde der ursprüngliche Host geprüft. Für die neu gefundene IP gilt weiterhin
+                // exakt dasselbe vollständige Serverzertifikat, auch wenn die IP selbst nicht im Zertifikat steht.
+                connection.setHostnameVerifier((host,session)->{
+                    try{return verifier.matches(session.getPeerCertificates()[0]);}
+                    catch(SSLPeerUnverifiedException|CertificateException failure){return false;}
+                });
+            }
             connection.setSSLSocketFactory(sockets);
             connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(5000);
-            connection.setReadTimeout(6000);
+            connection.setConnectTimeout(connectTimeout);
+            connection.setReadTimeout(readTimeout);
+            return connection;
+        }
+
+        private JSONObject callAt(Route route,String method,String path,String mime,long length,InputStream body,String token,
+                java.util.function.IntConsumer progress,int... ok) throws Exception {
+            HttpsURLConnection connection=connection(route,path,5000,6000);
             connection.setRequestMethod(method);
             connection.setRequestProperty("Accept","application/json");
             connection.setRequestProperty("Content-Type",mime);
@@ -205,9 +282,11 @@ final class Api {
         public void checkServerTrusted(X509Certificate[] chain,String type) throws CertificateException {
             if(chain==null||chain.length==0)throw new CertificateException("Serverzertifikat fehlt");
             chain[0].checkValidity();
+            if(!matches(chain[0]))throw new CertificateException("Serverzertifikat stimmt nicht überein");
+        }
+        boolean matches(java.security.cert.Certificate certificate) throws CertificateException {
             try{
-                if(!MessageDigest.isEqual(expected,MessageDigest.getInstance("SHA-256").digest(chain[0].getEncoded())))
-                    throw new CertificateException("Serverzertifikat stimmt nicht überein");
+                return MessageDigest.isEqual(expected,MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded()));
             }catch(NoSuchAlgorithmException e){throw new CertificateException(e);}
         }
     }

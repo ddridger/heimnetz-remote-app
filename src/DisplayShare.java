@@ -19,12 +19,13 @@ public final class DisplayShare extends Activity {
     private SharedContent content;
     private LinearLayout page;
     private Spinner selection;
-    private Button submit, close;
+    private Button submit, close, retry;
     private TextView status;
     private ProgressBar progress;
     private int remaining;
     private boolean sending;
     private ImageView preview;
+    private LanDiscovery lan;
 
     private static final class Target {
         final Store.Device device;
@@ -98,7 +99,23 @@ public final class DisplayShare extends Activity {
         page.addView(submit);
         close=button("Abbrechen",this::finish);
         page.addView(close);
-        discover();
+        retry=button("Erneut suchen",this::discover);
+        retry.setVisibility(View.GONE);
+        page.addView(retry);
+        lan=new LanDiscovery(this);
+    }
+
+    @Override protected void onStart(){
+        super.onStart();
+        if(lan!=null){
+            lan.start();
+            if(!sending&&remaining==0&&targets.isEmpty())discover();
+        }
+    }
+
+    @Override protected void onStop(){
+        if(lan!=null)lan.stop();
+        super.onStop();
     }
 
     private int dp(int value){return Math.round(getResources().getDisplayMetrics().density*value);}
@@ -149,6 +166,7 @@ public final class DisplayShare extends Activity {
     }
 
     private void discover(){
+        retry.setVisibility(View.GONE);
         List<Store.Device> devices;
         try{
             Store stored=Main.store==null?Store.open(this):Main.store;
@@ -171,7 +189,7 @@ public final class DisplayShare extends Activity {
             io.execute(()->{
                 Target result=null;
                 try{
-                    Api api=Api.https(url,pin);
+                    Api api=Api.paired(url,pin,lan);
                     String token=vault.read(ref);
                     JSONObject capabilities=api.displayCapabilities(token);
                     JSONArray types=capabilities.getJSONArray("types");
@@ -198,7 +216,10 @@ public final class DisplayShare extends Activity {
                     }
                     if(remaining==0){
                         progress.setVisibility(View.GONE);
-                        if(targets.isEmpty())status.setText("Kein erreichbarer Bildschirm mit Anzeigefreigabe. Prüfe, ob der MediaPC angemeldet und der Empfänger gestartet ist.");
+                        if(targets.isEmpty()){
+                            status.setText("Kein Bildschirm verfügbar. Prüfe WLAN-Verbindung, Gerätefreigabe und Anzeige-Empfänger.");
+                            retry.setVisibility(View.VISIBLE);
+                        }
                         else status.setText("Der zuletzt verwendete Bildschirm wird gemerkt.");
                         submit.setEnabled(!targets.isEmpty());
                     }

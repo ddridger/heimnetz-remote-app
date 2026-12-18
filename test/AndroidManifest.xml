@@ -6,4 +6,5 @@
      android:exported="false" android:grantUriPermissions="true"/>
 </application>
 <instrumentation android:name="de.heimnetz.remote.Check" android:targetPackage="de.heimnetz.remote"/>
+<instrumentation android:name="de.heimnetz.remote.LanCheck" android:targetPackage="de.heimnetz.remote"/>
 </manifest>

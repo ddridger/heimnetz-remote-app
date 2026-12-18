@@ -22,3 +22,6 @@ Für den ersten Test auf Arnold ausschließlich **Diagnose** starten. [Verwendet
 3. **Am Bildschirm geöffnet** erscheint, sobald der Desktop-Empfänger die Übergabe bestätigt.
 
 Jeder gekoppelte Rechner mit Linux-Gegenstelle ab 1.6, laufendem Desktop-Empfänger und Gerätefreigabe erscheint als eigenes Ziel. Medien werden im Heimnetz über die bestehende Kopplung übertragen. Die erste Fassung unterstützt JPEG, PNG, GIF, WebP und PDF bis 32 MiB sowie einzelne HTTP(S)-Links. Links und Dateinamen erscheinen nicht im gemeinsamen Auftragsverlauf.
+## WLAN-Erkennung
+
+Ab App 2.6 und Linux-Server 1.8 findet die App bereits gekoppelte Rechner zusätzlich über die lokale WLAN-Suche. Die Kopplung bleibt bei IP-Wechseln gültig. App und Server müssen sich im selben lokalen Netz erreichen können. Bei älteren Servern verwendet die App weiterhin die gespeicherte HTTPS-Adresse.

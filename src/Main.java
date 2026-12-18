@@ -53,6 +53,7 @@ public class Main extends Activity {
     boolean history;
     String expandedDeviceId;
     Tokens tokens;
+    LanDiscovery lan;
     ScrollView scroll;
     final int ink=0xff103348, teal=0xff006857, muted=0xff516976, pale=0xffe2f3ee,
         red=0xffa53c35, paper=0xfff0f5f6, white=Color.WHITE;
@@ -61,6 +62,7 @@ public class Main extends Activity {
         super.onCreate(b);
         current=this;
         tokens=new Tokens(getApplicationContext());
+        lan=new LanDiscovery(this);
         if(b!=null){
             history=b.getBoolean("history");
             expandedDeviceId=b.getString("expandedDevice");
@@ -84,6 +86,7 @@ public class Main extends Activity {
     public void onStart(){
         super.onStart();
         started=true;
+        lan.start();
         if(store!=null){
             timer.post(tick);
             if(!history)refreshExpandedDevice();
@@ -98,7 +101,7 @@ public class Main extends Activity {
         state.putString("archiveServer",archiveServer);
         state.putInt("archivePage",archivePage);
     }
-    public void onStop(){started=false;timer.removeCallbacks(tick);super.onStop();}
+    public void onStop(){started=false;timer.removeCallbacks(tick);lan.stop();super.onStop();}
     public void onDestroy(){if(current==this)current=null;super.onDestroy();}
     public void onConfigurationChanged(Configuration c){super.onConfigurationChanged(c);if(store!=null)render();}
     int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
@@ -580,7 +583,7 @@ public class Main extends Activity {
         String ref=device.credential, base=device.apiUrl, pin=device.certificate;
         io.execute(()->{
             Exception failure=null;
-            try{Api.https(base,pin).revoke(tokens.read(ref));}
+            try{Api.paired(base,pin,lan).revoke(tokens.read(ref));}
             catch(Api.Error e){if(e.status!=401)failure=e;}
             catch(Exception e){failure=e;}
             final Exception result=failure;
@@ -610,7 +613,7 @@ public class Main extends Activity {
             List<Action> fresh=new ArrayList<>();
             String issue=null;
             try{
-                JSONArray list=Api.https(base,pin).actions(tokens.read(ref));
+                JSONArray list=Api.paired(base,pin,lan).actions(tokens.read(ref));
                 for(int i=0;i<list.length();i++)fresh.add(Action.from(list.getJSONObject(i)));
             }catch(Exception e){issue=problem(e);}
             final String result=issue;
@@ -651,7 +654,7 @@ public class Main extends Activity {
         syncIo.execute(()->{
             SharedJobs.Snapshot snapshot=null;
             Exception failure=null;
-            try{snapshot=SharedJobs.page(Api.https(base,pin),tokens.read(ref),null);}
+            try{snapshot=SharedJobs.page(Api.paired(base,pin,lan),tokens.read(ref),null);}
             catch(Exception e){failure=e;}
             SharedJobs.Snapshot result=snapshot;
             Exception error=failure;
@@ -690,7 +693,7 @@ public class Main extends Activity {
         syncIo.execute(()->{
             SharedJobs.Snapshot result=null;
             Exception failure=null;
-            try{result=SharedJobs.page(Api.https(base,pin),tokens.read(ref),before);}
+            try{result=SharedJobs.page(Api.paired(base,pin,lan),tokens.read(ref),before);}
             catch(Exception e){failure=e;}
             SharedJobs.Snapshot page=result;
             Exception error=failure;
@@ -765,7 +768,7 @@ public class Main extends Activity {
         boolean accepted=job.accepted;int offset=job.offset();
         io.execute(()->{
             JobApi.Result result;
-            try{result=JobApi.advance(Api.https(job.base,job.pin),tokens.read(job.credential),job.uid,job.action.key,accepted,offset);}
+            try{result=JobApi.advance(Api.paired(job.base,job.pin,lan),tokens.read(job.credential),job.uid,job.action.key,accepted,offset);}
             catch(Exception e){result=new JobApi.Result();result.error=e;}
             final JobApi.Result received=result;
             runOnUiThread(()->apply(job,received));
